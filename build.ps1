@@ -4,6 +4,7 @@ param(
   [switch]$SkipGamma,
   [switch]$RebuildGame,
   [string]$GameTarget = "Minecraft.Client",
+  [string]$Config = "Release",
   [string]$GameSource = "",
   [string]$GameBuild = "",
   [string]$BuildDir = "",
@@ -28,6 +29,7 @@ Options:
   -SkipGamma            Skip building Gamma/mods
   -RebuildGame          Rebuild the game target after generating exports
   -GameTarget NAME      Game target to rebuild (default: Minecraft.Client)
+  -Config NAME          Build config for game rebuild (default: Release)
   -GameSource PATH      Game source root (default: repo root)
   -GameBuild PATH       Game build dir (default: build\windows64-clang)
   -BuildDir PATH        Gamma build dir (default: Gamma\build)
@@ -84,10 +86,22 @@ if ([string]::IsNullOrEmpty($Cxx)) {
 $ExportsHeader = Join-Path $GameSource "Minecraft.Client\Minecraft.Client.Exports.h"
 New-Item -ItemType Directory -Force -Path (Join-Path $BuildDir "Tools") | Out-Null
 if (-not $SkipExports) {
-  $Inputs = @(
+  $Inputs = @()
+  $ClientObjDirs = @(
     (Join-Path $GameBuild "Minecraft.Client\CMakeFiles\Minecraft.Client.dir"),
-    (Join-Path $GameBuild "Minecraft.World\Minecraft.World.lib")
+    (Join-Path $GameBuild "Minecraft.Client\Minecraft.Client.dir")
   )
+  foreach ($Dir in $ClientObjDirs) {
+    if (Test-Path $Dir) { $Inputs += $Dir; break }
+  }
+  $WorldLibs = @(
+    (Join-Path $GameBuild "Minecraft.World\Minecraft.World.lib"),
+    (Join-Path $GameBuild "Minecraft.World\Release\Minecraft.World.lib"),
+    (Join-Path $GameBuild "Minecraft.World\Debug\Minecraft.World.lib")
+  )
+  foreach ($Lib in $WorldLibs) {
+    if (Test-Path $Lib) { $Inputs += $Lib; break }
+  }
   foreach ($Name in @("4J_Input.lib", "4J_Storage.lib", "4J_Render_PC.lib")) {
     $Lib = Join-Path $GameSource "Minecraft.Client\Windows64\4JLibs\libs\$Name"
     if (Test-Path $Lib) { $Inputs += $Lib }
@@ -120,7 +134,7 @@ if (-not $SkipExports) {
     & $ToolExe --nm $Nm --ar $Ar --out $ExportsHeader @Inputs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     if ($RebuildGame) {
-      & $CMake --build $GameBuild --target $GameTarget --config Release
+      & $CMake --build $GameBuild --target $GameTarget --config $Config
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
   }
