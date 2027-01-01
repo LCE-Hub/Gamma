@@ -2,6 +2,23 @@
 #include "core/SdkState.h"
 #include "registry/RegistryHooks.h"
 #include "item/ItemGroupEventsHooks.h"
+#include "i18n/I18n.h"
+typedef const wchar_t* (*GetStringFn)(int);
+static GetStringFn g_originalGetString = nullptr;
+static const wchar_t* HookedGetString(int id)
+{
+	const wchar_t* value = GammaI18n::Get().GetString(id);
+	if (value)
+	{
+		return value;
+	}
+	if (g_originalGetString)
+	{
+		return g_originalGetString(id);
+	}
+	return L"";
+}
+
 GAMMA_MIXIN(SdkMixin)
 	GAMMA_MIXIN_METHOD(Tile, staticCtor, &SdkHookedTileStaticCtor)
 	GAMMA_MIXIN_METHOD(Item, staticCtor, &SdkHookedItemStaticCtor)
@@ -18,6 +35,11 @@ GAMMA_MOD_EXPORT void GammaModLoad(const GammaHost* host)
 		if (host->Hook("TabSpec", "IUIScene_CreativeMenu::populateMenu", reinterpret_cast<void*>(&SdkHookedPopulateMenu), &original))
 		{
 			SdkSetPopulateMenuOriginal(original);
+		}
+		void* getStringOriginal = nullptr;
+		if (host->Hook("CMinecraftApp", "GetString", reinterpret_cast<void*>(&HookedGetString), &getStringOriginal))
+		{
+			g_originalGetString = reinterpret_cast<GetStringFn>(getStringOriginal);
 		}
 	}
 	if (g_host && g_host->Log)
@@ -207,4 +229,157 @@ GAMMA_MOD_EXPORT int GammaSDK_GetEntityItemId(void* entityPtr)
 		return 0;
 	}
 	return stack->id;
+}
+
+GAMMA_MOD_EXPORT bool GammaSDK_I18nLoadFile(const char* path)
+{
+	if (!path)
+	{
+		return false;
+	}
+	return GammaI18n::Get().LoadLocaleFile(path);
+}
+
+GAMMA_MOD_EXPORT bool GammaSDK_I18nLoadModLocale(const char* modDir, const char* lang)
+{
+	if (!modDir || !lang)
+	{
+		return false;
+	}
+	return GammaI18n::Get().LoadModLocale(modDir, lang);
+}
+
+GAMMA_MOD_EXPORT const char* GammaSDK_I18nTranslate(const char* key)
+{
+	if (!key)
+	{
+		return "";
+	}
+	const char* value = GammaI18n::Get().Translate(key);
+	return value ? value : key;
+}
+
+GAMMA_MOD_EXPORT bool GammaSDK_I18nHas(const char* key)
+{
+	if (!key)
+	{
+		return false;
+	}
+	return GammaI18n::Get().Translate(key) != nullptr;
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_I18nClear()
+{
+	GammaI18n::Get().Clear();
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_I18nRegisterString(int id, const wchar_t* value)
+{
+	if (!value)
+	{
+		return;
+	}
+	GammaI18n::Get().RegisterString(id, value);
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_I18nRegisterStringUtf8(int id, const char* value)
+{
+	if (!value)
+	{
+		return;
+	}
+	std::string text = value;
+	std::wstring wide;
+	wide.reserve(text.size());
+	for (size_t i = 0; i < text.size(); )
+	{
+		unsigned char c = (unsigned char)text[i];
+		unsigned int cp = 0;
+		size_t n = 1;
+		if ((c & 0x80) == 0)
+		{
+			cp = c;
+			n = 1;
+		}
+		else if ((c & 0xE0) == 0xC0 && i + 1 < text.size())
+		{
+			cp = ((unsigned int)(c & 0x1F) << 6) | (unsigned int)(text[i + 1] & 0x3F);
+			n = 2;
+		}
+		else if ((c & 0xF0) == 0xE0 && i + 2 < text.size())
+		{
+			cp = ((unsigned int)(c & 0x0F) << 12) | ((unsigned int)(text[i + 1] & 0x3F) << 6) | (unsigned int)(text[i + 2] & 0x3F);
+			n = 3;
+		}
+		else
+		{
+			cp = c;
+			n = 1;
+		}
+		wide.push_back((wchar_t)cp);
+		i += n;
+	}
+	GammaI18n::Get().RegisterString(id, wide);
+}
+
+GAMMA_MOD_EXPORT const wchar_t* GammaSDK_I18nGetString(int id)
+{
+	return GammaI18n::Get().GetString(id);
+}
+
+GAMMA_MOD_EXPORT int GammaSDK_I18nGetId(const char* key)
+{
+	if (!key)
+	{
+		return -1;
+	}
+	return GammaI18n::Get().GetOrAssignId(key);
+}
+
+GAMMA_MOD_EXPORT const char* GammaSDK_I18nTranslateId(int id)
+{
+	return GammaI18n::Get().TranslateId(id);
+}
+
+GAMMA_MOD_EXPORT const char* GammaSDK_I18nGetGameLanguage()
+{
+	static const char* codes[] = {
+		"en_us",
+		"en_us",
+		"ja_jp",
+		"de_de",
+		"fr_fr",
+		"es_es",
+		"it_it",
+		"ko_kr",
+		"zh_tw",
+		"pt_pt",
+		"pt_br",
+		"ru_ru",
+		"nl_nl",
+		"fi_fi",
+		"sv_se",
+		"da_dk",
+		"no_no",
+		"pl_pl",
+		"tr_tr",
+		"es_mx",
+		"el_gr"
+	};
+	unsigned char lang = 0;
+	typedef unsigned char (*GetMinecraftLanguageFn)(void*, int);
+	if (g_host && g_host->ResolveMethod && g_host->Resolve)
+	{
+		GetMinecraftLanguageFn fn = reinterpret_cast<GetMinecraftLanguageFn>(g_host->ResolveMethod("CMinecraftApp", "GetMinecraftLanguage"));
+		void* appPtr = g_host->Resolve("app");
+		if (fn && appPtr)
+		{
+			lang = fn(appPtr, 0);
+		}
+	}
+	if (lang >= (sizeof(codes) / sizeof(codes[0])))
+	{
+		lang = 1;
+	}
+	return codes[lang];
 }

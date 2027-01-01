@@ -17,6 +17,17 @@ namespace GammaSdk
 	typedef void* (*GetModFn)(const char* name);
 	typedef void* (*GetModExportFn)(const char* modName, const char* exportName);
 	typedef bool (*LoadModFn)(const char* name);
+	typedef bool (*I18nLoadFileFn)(const char* path);
+	typedef bool (*I18nLoadModLocaleFn)(const char* modDir, const char* lang);
+	typedef const char* (*I18nTranslateFn)(const char* key);
+	typedef bool (*I18nHasFn)(const char* key);
+	typedef void (*I18nClearFn)();
+	typedef void (*I18nRegisterStringFn)(int id, const wchar_t* value);
+	typedef void (*I18nRegisterStringUtf8Fn)(int id, const char* value);
+	typedef const wchar_t* (*I18nGetStringFn)(int id);
+	typedef int (*I18nGetIdFn)(const char* key);
+	typedef const char* (*I18nGetGameLanguageFn)();
+	typedef const char* (*I18nTranslateIdFn)(int id);
 	struct Api
 	{
 		const GammaHost* Host = nullptr;
@@ -33,6 +44,17 @@ namespace GammaSdk
 		GetModFn GetMod = nullptr;
 		GetModExportFn GetModExport = nullptr;
 		LoadModFn LoadMod = nullptr;
+		I18nLoadFileFn I18nLoadFile = nullptr;
+		I18nLoadModLocaleFn I18nLoadModLocale = nullptr;
+		I18nTranslateFn I18nTranslate = nullptr;
+		I18nHasFn I18nHas = nullptr;
+		I18nClearFn I18nClear = nullptr;
+		I18nRegisterStringFn I18nRegisterString = nullptr;
+		I18nRegisterStringUtf8Fn I18nRegisterStringUtf8 = nullptr;
+		I18nGetStringFn I18nGetString = nullptr;
+		I18nGetIdFn I18nGetId = nullptr;
+		I18nGetGameLanguageFn I18nGetGameLanguage = nullptr;
+		I18nTranslateIdFn I18nTranslateId = nullptr;
 	};
 
 	inline Api& GetApi()
@@ -69,6 +91,17 @@ namespace GammaSdk
 			api.GetMod = reinterpret_cast<GetModFn>(host->GetModExport("GammaSDK", "GammaSDK_GetMod"));
 			api.GetModExport = reinterpret_cast<GetModExportFn>(host->GetModExport("GammaSDK", "GammaSDK_GetModExport"));
 			api.LoadMod = reinterpret_cast<LoadModFn>(host->GetModExport("GammaSDK", "GammaSDK_LoadMod"));
+			api.I18nLoadFile = reinterpret_cast<I18nLoadFileFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nLoadFile"));
+			api.I18nLoadModLocale = reinterpret_cast<I18nLoadModLocaleFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nLoadModLocale"));
+			api.I18nTranslate = reinterpret_cast<I18nTranslateFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nTranslate"));
+			api.I18nHas = reinterpret_cast<I18nHasFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nHas"));
+			api.I18nClear = reinterpret_cast<I18nClearFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nClear"));
+			api.I18nRegisterString = reinterpret_cast<I18nRegisterStringFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nRegisterString"));
+			api.I18nRegisterStringUtf8 = reinterpret_cast<I18nRegisterStringUtf8Fn>(host->GetModExport("GammaSDK", "GammaSDK_I18nRegisterStringUtf8"));
+			api.I18nGetString = reinterpret_cast<I18nGetStringFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nGetString"));
+			api.I18nGetId = reinterpret_cast<I18nGetIdFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nGetId"));
+			api.I18nGetGameLanguage = reinterpret_cast<I18nGetGameLanguageFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nGetGameLanguage"));
+			api.I18nTranslateId = reinterpret_cast<I18nTranslateIdFn>(host->GetModExport("GammaSDK", "GammaSDK_I18nTranslateId"));
 		}
 		Gamma::InstallMixins(host);
 	}
@@ -116,11 +149,15 @@ namespace GammaSdk
 	inline const char* GetModDirectory()
 	{
 		Api& api = GetApi();
+		if (api.Host && api.Host->ModDirectory && *api.Host->ModDirectory)
+		{
+			return api.Host->ModDirectory;
+		}
 		if (api.GetModDirectory)
 		{
 			return api.GetModDirectory();
 		}
-		return api.Host && api.Host->ModDirectory ? api.Host->ModDirectory : "";
+		return "";
 	}
 
 	inline void* Resolve(const char* name)
@@ -218,6 +255,109 @@ namespace GammaSdk
 		}
 		return api.Host && api.Host->LoadMod ? api.Host->LoadMod(name) : false;
 	}
+
+	namespace I18n
+	{
+		inline bool LoadFile(const char* path)
+		{
+			Api& api = GetApi();
+			return api.I18nLoadFile ? api.I18nLoadFile(path) : false;
+		}
+
+		inline bool LoadModLocale(const char* modDir, const char* lang)
+		{
+			Api& api = GetApi();
+			return api.I18nLoadModLocale ? api.I18nLoadModLocale(modDir, lang) : false;
+		}
+
+		inline bool Load(const char* lang)
+		{
+			const char* modDir = GetModDirectory();
+			return LoadModLocale(modDir, lang);
+		}
+
+		inline const char* Get(const char* key)
+		{
+			Api& api = GetApi();
+			if (api.I18nTranslate)
+			{
+				return api.I18nTranslate(key);
+			}
+			return key ? key : "";
+		}
+
+		inline const char* Get(int id)
+		{
+			Api& api = GetApi();
+			if (api.I18nTranslateId)
+			{
+				return api.I18nTranslateId(id);
+			}
+			return "";
+		}
+
+		inline bool Has(const char* key)
+		{
+			Api& api = GetApi();
+			return api.I18nHas ? api.I18nHas(key) : false;
+		}
+
+		inline void Clear()
+		{
+			Api& api = GetApi();
+			if (api.I18nClear)
+			{
+				api.I18nClear();
+			}
+		}
+
+		inline void RegisterString(int id, const wchar_t* value)
+		{
+			Api& api = GetApi();
+			if (api.I18nRegisterString)
+			{
+				api.I18nRegisterString(id, value);
+			}
+		}
+
+		inline void RegisterStringUtf8(int id, const char* value)
+		{
+			Api& api = GetApi();
+			if (api.I18nRegisterStringUtf8)
+			{
+				api.I18nRegisterStringUtf8(id, value);
+			}
+		}
+
+		inline const wchar_t* GetString(int id)
+		{
+			Api& api = GetApi();
+			return api.I18nGetString ? api.I18nGetString(id) : nullptr;
+		}
+
+		inline int GetId(const char* key)
+		{
+			Api& api = GetApi();
+			return api.I18nGetId ? api.I18nGetId(key) : -1;
+		}
+
+		inline const char* GetGameLanguage()
+		{
+			Api& api = GetApi();
+			return api.I18nGetGameLanguage ? api.I18nGetGameLanguage() : "en_us";
+		}
+
+		inline bool LoadGameLocale()
+		{
+			const char* modDir = GetModDirectory();
+			return LoadModLocale(modDir, GetGameLanguage());
+		}
+
+		inline bool Load()
+		{
+			return LoadGameLocale();
+		}
+	}
 }
 
 #define GAMMA_SDK_INIT(host) ::GammaSdk::Init(host)
@@ -234,3 +374,5 @@ namespace GammaSdk
 #define GammaSdkBaseDir() ::GammaSdk::GetBaseDirectory()
 #define GammaSdkModDir() ::GammaSdk::GetModDirectory()
 #define GammaSdkGetHost() ::GammaSdk::Host()
+#define IDS(name) (::GammaSdk::I18n::GetId(#name))
+#define IDS_(name) (::GammaSdk::I18n::Get(IDS(name)))

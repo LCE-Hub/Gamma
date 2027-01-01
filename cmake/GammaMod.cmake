@@ -38,7 +38,7 @@ function(gamma_configure_mod target)
   endif()
 endfunction()
 function(gamma_add_mod name)
-  cmake_parse_arguments(GAMMA_MOD "" "GAME_SOURCE_DIR;OUTPUT_DIR" "SOURCES;INCLUDE_DIRS" ${ARGN})
+  cmake_parse_arguments(GAMMA_MOD "" "GAME_SOURCE_DIR;OUTPUT_DIR" "SOURCES;INCLUDE_DIRS;DATA_FILES" ${ARGN})
   add_library(${name} SHARED ${GAMMA_MOD_SOURCES})
   gamma_configure_mod(${name} GAME_SOURCE_DIR "${GAMMA_MOD_GAME_SOURCE_DIR}" INCLUDE_DIRS ${GAMMA_MOD_INCLUDE_DIRS})
   if(GAMMA_MOD_OUTPUT_DIR)
@@ -46,5 +46,16 @@ function(gamma_add_mod name)
       COMMAND ${CMAKE_COMMAND} -E make_directory "${GAMMA_MOD_OUTPUT_DIR}"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${name}>" "${GAMMA_MOD_OUTPUT_DIR}/Main.dll"
     )
+    foreach(_gamma_data_file IN LISTS GAMMA_MOD_DATA_FILES)
+      set(_gamma_src "${_gamma_data_file}")
+      if(NOT IS_ABSOLUTE "${_gamma_src}")
+        set(_gamma_src "${CMAKE_CURRENT_SOURCE_DIR}/${_gamma_data_file}")
+      endif()
+      get_filename_component(_gamma_data_dir "${_gamma_data_file}" DIRECTORY)
+      add_custom_command(TARGET ${name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${GAMMA_MOD_OUTPUT_DIR}/${_gamma_data_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_gamma_src}" "${GAMMA_MOD_OUTPUT_DIR}/${_gamma_data_file}"
+      )
+    endforeach()
   endif()
 endfunction()
