@@ -45,7 +45,7 @@ DWORD WINAPI Gamma::InitializeThread(LPVOID parameter)
 void Gamma::InitializeWorker()
 {
 	std::string symPath = Path::Combine(m_baseDirectory, "sym.gam");
-	if (GammaLoadHook::HasGammaSwitch() && Path::Exists(symPath))
+	if (GammaLoadHook::HasGammaSwitch())
 	{
 		std::string error;
 		if (SymGenerator::Generate(m_gameModule, symPath, error))
