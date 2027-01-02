@@ -5,7 +5,6 @@ REPO="$(dirname "$ROOT")"
 GAME_SOURCE="${GAME_SOURCE:-$REPO}"
 GAME_BUILD="${GAME_BUILD:-$REPO/build/windows64-clang}"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
-OUTPUT_DIR="${OUTPUT_DIR:-$GAME_BUILD/Minecraft.Client}"
 LLVM_BIN="${LLVM_BIN:-/usr/lib/llvm/21/bin}"
 CXX="${CXX:-c++}"
 CMAKE="${CMAKE:-cmake}"
@@ -13,7 +12,9 @@ CMAKE_GENERATOR="${CMAKE_GENERATOR:-Ninja}"
 TOOLCHAIN="${TOOLCHAIN:-}"
 NM="${NM:-$LLVM_BIN/llvm-nm}"
 AR="${AR:-$LLVM_BIN/llvm-ar}"
-GAME_TARGET="${GAME_TARGET:-Minecraft.Client}"
+SERVER_MODE=0
+GAME_TARGET=""
+OUTPUT_DIR=""
 DO_EXPORTS=1
 DO_GAMMA=1
 DO_REBUILD_GAME=0
@@ -22,18 +23,19 @@ usage() {
 uwaah usage: build.sh [options]
 
 Options:
-  --exports-only     Generate Minecraft.Client.Exports.h only
-  --skip-exports     Skip exports header generation
-  --skip-gamma       Skip building Gamma/mods
-  --rebuild-game     Rebuild the game target after generating exports
-  --game-target NAME Game target to rebuild (default: Minecraft.Client)
+  --server          Target Minecraft.Server instead of Minecraft.Client
+  --exports-only    Generate <Game>.Exports.h only
+  --skip-exports    Skip exports header generation
+  --skip-gamma      Skip building Gamma/mods
+  --rebuild-game    Rebuild the game target after generating exports
+  --game-target NAME Game target to rebuild/extract symbols from
   --help             Show this help
 
 Environment:
   GAME_SOURCE   Game source root (default: repo root)
   GAME_BUILD    Game build dir (default: build/windows64-clang)
   BUILD_DIR     Gamma build dir (default: Gamma/build)
-  OUTPUT_DIR    Output dir for Gamma DLL/mods (default: GAME_BUILD/Minecraft.Client)
+  OUTPUT_DIR    Output dir for Gamma DLL/mods (default: GAME_BUILD/<game>)
   LLVM_BIN      LLVM bin dir (default: /usr/lib/llvm/21/bin)
   TOOLCHAIN     CMake toolchain file
 EOF
@@ -41,6 +43,7 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --server) SERVER_MODE=1 ;;
     --exports-only) DO_GAMMA=0 ;;
     --skip-exports) DO_EXPORTS=0 ;;
     --skip-gamma) DO_GAMMA=0 ;;
@@ -51,17 +54,26 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+if [ "$SERVER_MODE" -eq 1 ]; then
+  GAME_TARGET="${GAME_TARGET:-Minecraft.Server}"
+  LOADER_NAME="Minecraft.Server.Extra"
+else
+  GAME_TARGET="${GAME_TARGET:-Minecraft.Client}"
+  LOADER_NAME="Minecraft.Client.Extra"
+fi
+GAME_DIR="$GAME_TARGET"
+OUTPUT_DIR="${OUTPUT_DIR:-$GAME_BUILD/$GAME_DIR}"
+EXPORTS_HEADER="$GAME_SOURCE/$GAME_DIR/$GAME_DIR.Exports.h"
 if [ ! -f "$NM" ]; then
   NM="$(command -v llvm-nm)"
 fi
 if [ ! -f "$AR" ]; then
   AR="$(command -v llvm-ar)"
 fi
-EXPORTS_HEADER="$GAME_SOURCE/Minecraft.Client/Minecraft.Client.Exports.h"
 mkdir -p "$BUILD_DIR/Tools"
 if [ "$DO_EXPORTS" -eq 1 ]; then
   INPUTS=(
-    "$GAME_BUILD/Minecraft.Client/CMakeFiles/Minecraft.Client.dir"
+    "$GAME_BUILD/$GAME_DIR/CMakeFiles/$GAME_TARGET.dir"
     "$GAME_BUILD/Minecraft.World/Minecraft.World.lib"
   )
   for NAME in 4J_Input.lib 4J_Storage.lib 4J_Render_PC.lib; do
@@ -103,6 +115,7 @@ if [ "$DO_GAMMA" -eq 1 ]; then
     "$CMAKE" -S "$ROOT" -B "$BUILD_DIR" -G "$CMAKE_GENERATOR"
     "-DGAME_SOURCE_DIR=$GAME_SOURCE"
     "-DGAMMA_OUTPUT_DIR=$OUTPUT_DIR"
+    "-DGAMMA_LOADER_NAME=$LOADER_NAME"
   )
   if [[ "$CMAKE_GENERATOR" == Ninja* ]]; then
     CONFIGURE+=("-DCMAKE_BUILD_TYPE=Release")

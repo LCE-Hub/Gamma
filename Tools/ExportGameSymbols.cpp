@@ -265,7 +265,7 @@ namespace
 		{
 			return false;
 		}
-		if (name.find("?1??") != std::string::npos)
+		if (name.find("?1??") != std::string::npos || name.find("@GammaLoadHook@@") != std::string::npos)
 		{
 			return false;
 		}
@@ -441,7 +441,16 @@ int main(int argc, char** argv)
 			}
 		}
 		WriteHeader(out, names);
-		std::cout << "Minecraft.Client: " << names.size() << " game symbols from " << paths.size() << " inputs (" << unsafe.size() << " skipped)\n";
+		std::string label = "Game";
+		size_t slash = out.find_last_of("/\\");
+		std::string fileName = slash == std::string::npos ? out : out.substr(slash + 1);
+		const std::string suffix = ".Exports.h";
+		if (fileName.size() > suffix.size() &&
+			fileName.compare(fileName.size() - suffix.size(), suffix.size(), suffix) == 0)
+		{
+			label = fileName.substr(0, fileName.size() - suffix.size());
+		}
+		std::cout << label << ": " << names.size() << " game symbols from " << paths.size() << " inputs (" << unsafe.size() << " skipped)\n";
 	}
 	catch (const std::exception& error)
 	{

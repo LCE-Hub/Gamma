@@ -6,6 +6,7 @@ option(GAMMA_BUILD_EXAMPLE_MOD "Build the bundled ExampleMod" OFF)
 option(GAMMA_BUILD_SDK "Build the Gamma SDK mod" ON)
 set(GAMMA_GAME_SOURCE_DIR "${GAME_SOURCE_DIR}" CACHE PATH "Path to the LCE fork source")
 set(GAMMA_OUTPUT_DIR "${GAMMA_OUTPUT_DIR}" CACHE PATH "Output directory for built Gamma bins")
+set(GAMMA_LOADER_NAME "Minecraft.Client.Extra" CACHE STRING "Output name of the Gamma loader DLL")
 include("${GAMMA_SOURCE_DIR}/cmake/GammaMod.cmake")
 add_compile_definitions(
   _WIN64
@@ -55,7 +56,7 @@ if(GAMMA_BUILD_LOADER)
   )
   set_target_properties(Gamma PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "Minecraft.Client.Extra"
+    OUTPUT_NAME "${GAMMA_LOADER_NAME}"
     WIN32_EXECUTABLE FALSE
   )
   target_include_directories(Gamma PRIVATE "${GAMMA_SOURCE_DIR}")
@@ -63,7 +64,7 @@ if(GAMMA_BUILD_LOADER)
   target_link_libraries(Gamma PRIVATE MinHook dbghelp)
   if(GAMMA_OUTPUT_DIR)
     add_custom_command(TARGET Gamma POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Gamma>" "${GAMMA_OUTPUT_DIR}/Minecraft.Client.Extra.dll"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Gamma>" "${GAMMA_OUTPUT_DIR}/${GAMMA_LOADER_NAME}.dll"
     )
   endif()
 endif()

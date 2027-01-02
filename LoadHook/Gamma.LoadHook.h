@@ -43,8 +43,12 @@ namespace GammaLoadHook
 		return false;
 	}
 
-	inline void LoadExtraDll()
+	inline void LoadExtraDll(const char* dllName = "Minecraft.Client.Extra.dll")
 	{
+		if (!dllName || !*dllName)
+		{
+			return;
+		}
 		char path[MAX_PATH] = {};
 		DWORD length = GetModuleFileNameA(nullptr, path, MAX_PATH);
 		if (length == 0 || length >= MAX_PATH)
@@ -57,7 +61,7 @@ namespace GammaLoadHook
 			return;
 		}
 		*(slash + 1) = '\0';
-		strcat_s(path, MAX_PATH, "Minecraft.Client.Extra.dll");
+		strcat_s(path, MAX_PATH, dllName);
 		if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
 		{
 			HMODULE dll = LoadLibraryA(path);

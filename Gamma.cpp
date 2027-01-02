@@ -59,7 +59,12 @@ void Gamma::InitializeWorker()
 	}
 	if (!Path::Exists(symPath))
 	{
-		std::string gammaDir = Path::GetModuleDirectory(GetModuleHandleA("Minecraft.Client.Extra.dll"));
+		HMODULE gammaModule = GetModuleHandleA("Minecraft.Client.Extra.dll");
+		if (!gammaModule)
+		{
+			gammaModule = GetModuleHandleA("Minecraft.Server.Extra.dll");
+		}
+		std::string gammaDir = Path::GetModuleDirectory(gammaModule);
 		if (!gammaDir.empty())
 		{
 			std::string fallback = Path::Combine(gammaDir, "sym.gam");
