@@ -15,13 +15,15 @@ const GammaHost* SdkState::GetHost() const
 	return m_host;
 }
 
-void SdkState::RegisterSimpleBlock(int id, const wchar_t* textureName, unsigned int descriptionId, unsigned int useDescriptionId)
+void SdkState::RegisterSimpleBlock(int id, const wchar_t* textureName, unsigned int descriptionId, unsigned int useDescriptionId, int baseItemType, int baseMaterial)
 {
 	GammaSdkBlockDef def;
 	def.Id = id;
 	def.DescriptionId = descriptionId;
 	def.UseDescriptionId = useDescriptionId;
 	def.TextureName = textureName ? textureName : L"";
+	def.BaseItemType = baseItemType;
+	def.BaseMaterial = baseMaterial;
 	for (auto& block : m_blocks)
 	{
 		if (block.Id == id)
@@ -48,7 +50,30 @@ const std::vector<GammaSdkBlockDef>& SdkState::GetBlocks() const
 	return m_blocks;
 }
 
+void SdkState::RegisterRecipeHandler(void (*handler)(void*))
+{
+	if (handler)
+	{
+		m_recipeHandlers.push_back(handler);
+	}
+}
+
 const std::vector<GammaSdkCreativeEntry>& SdkState::GetCreativeEntries() const
 {
 	return m_creativeEntries;
+}
+
+const std::vector<void (*)(void*)>& SdkState::GetRecipeHandlers() const
+{
+	return m_recipeHandlers;
+}
+
+bool SdkState::AreRecipesApplied() const
+{
+	return m_recipesApplied;
+}
+
+void SdkState::SetRecipesApplied(bool value)
+{
+	m_recipesApplied = value;
 }

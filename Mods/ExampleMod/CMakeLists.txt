@@ -9,6 +9,8 @@ gamma_add_mod(ExampleMod
     ExampleHooks.h
     ExampleHooks.cpp
     ExampleMixin.cpp
+  DATA_FILES
+    locale/en_us.json
   INCLUDE_DIRS
     "${CMAKE_CURRENT_SOURCE_DIR}"
 )

@@ -31,6 +31,7 @@ void SdkRegisterPendingBlocks()
 	typedef Tile* (*SetIconNameFn)(Tile*, const std::wstring&);
 	typedef Tile* (*SetDescriptionIdFn)(Tile*, unsigned int);
 	typedef Tile* (*SetUseDescriptionIdFn)(Tile*, unsigned int);
+	typedef Tile* (*SetBaseItemTypeAndMaterialFn)(Tile*, int, int);
 	StoneTileCtorFn stoneTileCtor = reinterpret_cast<StoneTileCtorFn>(host->ResolveSignature("StoneTile::StoneTile(int)"));
 	SetDestroyTimeFn setDestroyTime = reinterpret_cast<SetDestroyTimeFn>(host->ResolveMethod("Tile", "setDestroyTime"));
 	SetExplodeableFn setExplodeable = reinterpret_cast<SetExplodeableFn>(host->ResolveMethod("Tile", "setExplodeable"));
@@ -38,6 +39,7 @@ void SdkRegisterPendingBlocks()
 	SetIconNameFn setIconName = reinterpret_cast<SetIconNameFn>(host->ResolveMethod("Tile", "setIconName"));
 	SetDescriptionIdFn setDescriptionId = reinterpret_cast<SetDescriptionIdFn>(host->ResolveMethod("Tile", "setDescriptionId"));
 	SetUseDescriptionIdFn setUseDescriptionId = reinterpret_cast<SetUseDescriptionIdFn>(host->ResolveMethod("Tile", "setUseDescriptionId"));
+	SetBaseItemTypeAndMaterialFn setBaseItemTypeAndMaterial = reinterpret_cast<SetBaseItemTypeAndMaterialFn>(host->ResolveMethod("Tile", "setBaseItemTypeAndMaterial"));
 	if (!stoneTileCtor || !setDestroyTime || !setExplodeable || !setSoundType || !setIconName || !setDescriptionId || !setUseDescriptionId)
 	{
 		return;
@@ -57,6 +59,10 @@ void SdkRegisterPendingBlocks()
 		setIconName(tile, texture);
 		setDescriptionId(tile, def.DescriptionId);
 		setUseDescriptionId(tile, def.UseDescriptionId);
+		if (setBaseItemTypeAndMaterial)
+		{
+			setBaseItemTypeAndMaterial(tile, def.BaseItemType, def.BaseMaterial);
+		}
 		tiles[def.Id] = tile;
 	}
 }

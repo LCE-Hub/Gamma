@@ -10,6 +10,8 @@ gamma_add_mod(GammaSDK
     src/registry/RegistryHooks.cpp
     src/item/ItemGroupEventsHooks.h
     src/item/ItemGroupEventsHooks.cpp
+    src/recipe/RecipeHooks.h
+    src/recipe/RecipeHooks.cpp
     src/i18n/I18n.h
     src/i18n/I18n.cpp
   INCLUDE_DIRS

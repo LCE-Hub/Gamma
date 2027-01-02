@@ -2,21 +2,72 @@
 #include "core/SdkState.h"
 #include "registry/RegistryHooks.h"
 #include "item/ItemGroupEventsHooks.h"
+#include "recipe/RecipeHooks.h"
 #include "i18n/I18n.h"
-typedef const wchar_t* (*GetStringFn)(int);
-static GetStringFn g_originalGetString = nullptr;
-static const wchar_t* HookedGetString(int id)
+#include "Item.h"
+#include "StringTable.h"
+#include <cstdint>
+static StringTable* SdkGetNativeStringTable()
 {
-	const wchar_t* value = GammaI18n::Get().GetString(id);
-	if (value)
+	const GammaHost* host = SdkState::Get().GetHost();
+	if (!host || !host->ResolveSignature)
 	{
-		return value;
+		return nullptr;
 	}
-	if (g_originalGetString)
+	const unsigned char* fn = reinterpret_cast<const unsigned char*>(host->ResolveSignature("CMinecraftApp::GetString(int)"));
+	if (!fn || fn[0] != 0x48 || fn[1] != 0x8B || fn[2] != 0x15)
 	{
-		return g_originalGetString(id);
+		return nullptr;
 	}
-	return L"";
+	int32_t disp = *reinterpret_cast<const int32_t*>(fn + 3);
+	StringTable** slot = reinterpret_cast<StringTable**>(const_cast<unsigned char*>(fn + 7 + disp));
+	return *slot;
+}
+
+static void SdkSyncI18nToStringTable()
+{
+	const GammaHost* host = SdkState::Get().GetHost();
+	if (!host || !host->ResolveSignature)
+	{
+		return;
+	}
+	const auto& strings = GammaI18n::Get().GetStrings();
+	if (strings.empty())
+	{
+		return;
+	}
+	StringTable* table = SdkGetNativeStringTable();
+	if (!table)
+	{
+		return;
+	}
+	typedef void (*Fn)(StringTable*, int, const std::wstring&);
+	static Fn fn = nullptr;
+	if (!fn)
+	{
+		fn = reinterpret_cast<Fn>(host->ResolveSignature("StringTable::registerString(int,class std::basic_string<wchar_t"));
+	}
+	if (!fn)
+	{
+		return;
+	}
+	static StringTable* lastTable = nullptr;
+	static size_t registeredCount = 0;
+	if (table == lastTable && registeredCount == strings.size())
+	{
+		return;
+	}
+	lastTable = table;
+	registeredCount = strings.size();
+	for (auto it = strings.begin(); it != strings.end(); ++it)
+	{
+		fn(table, it->first, it->second);
+	}
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_SyncI18nToStringTable()
+{
+	SdkSyncI18nToStringTable();
 }
 
 GAMMA_MIXIN(SdkMixin)
@@ -36,10 +87,15 @@ GAMMA_MOD_EXPORT void GammaModLoad(const GammaHost* host)
 		{
 			SdkSetPopulateMenuOriginal(original);
 		}
-		void* getStringOriginal = nullptr;
-		if (host->Hook("CMinecraftApp", "GetString", reinterpret_cast<void*>(&HookedGetString), &getStringOriginal))
+		void* recipesOriginal = nullptr;
+		if (host->Hook("Recipes", "staticCtor", reinterpret_cast<void*>(&SdkHookedRecipesStaticCtor), &recipesOriginal))
 		{
-			g_originalGetString = reinterpret_cast<GetStringFn>(getStringOriginal);
+			SdkSetRecipesStaticCtorOriginal(recipesOriginal);
+		}
+		void* renderOriginal = nullptr;
+		if (host->Hook("GameRenderer", "render", reinterpret_cast<void*>(&SdkHookedGameRendererRender), &renderOriginal))
+		{
+			SdkSetGameRendererRenderOriginal(renderOriginal);
 		}
 	}
 	if (g_host && g_host->Log)
@@ -169,7 +225,14 @@ GAMMA_MOD_EXPORT bool GammaSDK_LoadMod(const char* name)
 
 GAMMA_MOD_EXPORT void GammaSDK_RegisterSimpleBlock(int id, const wchar_t* textureName, unsigned int descriptionId, unsigned int useDescriptionId)
 {
-	SdkState::Get().RegisterSimpleBlock(id, textureName, descriptionId, useDescriptionId);
+	SdkState::Get().RegisterSimpleBlock(id, textureName, descriptionId, useDescriptionId, Item::eBaseItemType_structblock, Item::eMaterial_stone);
+	SdkRegisterPendingBlocks();
+	SdkRegisterPendingItems();
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_RegisterSimpleBlockEx(int id, const wchar_t* textureName, unsigned int descriptionId, unsigned int useDescriptionId, int baseItemType, int baseMaterial)
+{
+	SdkState::Get().RegisterSimpleBlock(id, textureName, descriptionId, useDescriptionId, baseItemType, baseMaterial);
 	SdkRegisterPendingBlocks();
 	SdkRegisterPendingItems();
 }
@@ -177,6 +240,11 @@ GAMMA_MOD_EXPORT void GammaSDK_RegisterSimpleBlock(int id, const wchar_t* textur
 GAMMA_MOD_EXPORT void GammaSDK_AddCreativeEntry(int group, int itemId, int count, int aux)
 {
 	SdkState::Get().AddCreativeEntry(group, itemId, count, aux);
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_RegisterRecipeHandler(void (*handler)(void*))
+{
+	SdkRegisterRecipeHandler(handler);
 }
 
 GAMMA_MOD_EXPORT int GammaSDK_GetEntityItemId(void* entityPtr)
@@ -237,7 +305,12 @@ GAMMA_MOD_EXPORT bool GammaSDK_I18nLoadFile(const char* path)
 	{
 		return false;
 	}
-	return GammaI18n::Get().LoadLocaleFile(path);
+	bool result = GammaI18n::Get().LoadLocaleFile(path);
+	if (result)
+	{
+		SdkSyncI18nToStringTable();
+	}
+	return result;
 }
 
 GAMMA_MOD_EXPORT bool GammaSDK_I18nLoadModLocale(const char* modDir, const char* lang)
@@ -246,7 +319,12 @@ GAMMA_MOD_EXPORT bool GammaSDK_I18nLoadModLocale(const char* modDir, const char*
 	{
 		return false;
 	}
-	return GammaI18n::Get().LoadModLocale(modDir, lang);
+	bool result = GammaI18n::Get().LoadModLocale(modDir, lang);
+	if (result)
+	{
+		SdkSyncI18nToStringTable();
+	}
+	return result;
 }
 
 GAMMA_MOD_EXPORT const char* GammaSDK_I18nTranslate(const char* key)
@@ -280,6 +358,7 @@ GAMMA_MOD_EXPORT void GammaSDK_I18nRegisterString(int id, const wchar_t* value)
 		return;
 	}
 	GammaI18n::Get().RegisterString(id, value);
+	SdkSyncI18nToStringTable();
 }
 
 GAMMA_MOD_EXPORT void GammaSDK_I18nRegisterStringUtf8(int id, const char* value)
@@ -320,6 +399,7 @@ GAMMA_MOD_EXPORT void GammaSDK_I18nRegisterStringUtf8(int id, const char* value)
 		i += n;
 	}
 	GammaI18n::Get().RegisterString(id, wide);
+	SdkSyncI18nToStringTable();
 }
 
 GAMMA_MOD_EXPORT const wchar_t* GammaSDK_I18nGetString(int id)

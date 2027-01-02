@@ -4,3 +4,4 @@
 #include "registry/Registry.h"
 #include "item/ItemGroups.h"
 #include "item/ItemGroupEvents.h"
+#include "recipe/RecipeEvents.h"

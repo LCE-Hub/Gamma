@@ -260,11 +260,16 @@ const char* GammaI18n::TranslateId(int id) const
 	return Translate(keyIt->second);
 }
 
+const std::unordered_map<int, std::wstring>& GammaI18n::GetStrings() const
+{
+	return m_strings;
+}
+
 void GammaI18n::Clear()
 {
 	m_values.clear();
 	m_strings.clear();
 	m_ids.clear();
 	m_idKeys.clear();
-	m_nextId = 0x47000000;
+	m_nextId = 50000;
 }
