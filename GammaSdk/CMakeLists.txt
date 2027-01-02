@@ -12,6 +12,8 @@ gamma_add_mod(GammaSDK
     src/item/ItemGroupEventsHooks.cpp
     src/recipe/RecipeHooks.h
     src/recipe/RecipeHooks.cpp
+    src/recipe/FurnaceRecipeHooks.h
+    src/recipe/FurnaceRecipeHooks.cpp
     src/i18n/I18n.h
     src/i18n/I18n.cpp
   INCLUDE_DIRS

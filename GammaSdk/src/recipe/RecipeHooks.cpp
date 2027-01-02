@@ -1,4 +1,5 @@
 #include "RecipeHooks.h"
+#include "FurnaceRecipeHooks.h"
 #include "../core/SdkState.h"
 #include "GameRenderer.h"
 static void* g_recipesStaticCtorOriginal = nullptr;
@@ -87,6 +88,7 @@ void SdkApplyRecipeHandlers()
 	}
 	SdkRebuildRecipeIngredients(recipes);
 	state.SetRecipesApplied(true);
+	SdkApplyFurnaceRecipes();
 }
 
 void SdkHookedRecipesStaticCtor()
@@ -98,6 +100,7 @@ void SdkHookedRecipesStaticCtor()
 		original();
 	}
 	SdkApplyRecipeHandlers();
+	SdkApplyFurnaceRecipes();
 }
 
 void SdkRegisterRecipeHandler(void (*handler)(void*))
@@ -115,7 +118,8 @@ void SdkHookedGameRendererRender(GameRenderer* self, float a, bool bFirst)
 		original(self, a, bFirst);
 	}
 	SdkTrySyncI18n();
-	if (SdkState::Get().AreRecipesApplied())
+	SdkState& state = SdkState::Get();
+	if (state.AreRecipesApplied() && !state.HasPendingFurnaceOps() && state.GetAppliedFurnaceHandlerCount() >= state.GetFurnaceRecipeHandlers().size())
 	{
 		return;
 	}
@@ -123,5 +127,6 @@ void SdkHookedGameRendererRender(GameRenderer* self, float a, bool bFirst)
 	if (g_recipeRenderCount % 60 == 0)
 	{
 		SdkApplyRecipeHandlers();
+		SdkApplyFurnaceRecipes();
 	}
 }

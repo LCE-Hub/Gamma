@@ -58,6 +58,45 @@ void SdkState::RegisterRecipeHandler(void (*handler)(void*))
 	}
 }
 
+void SdkState::QueueFurnaceRecipeOp(bool remove, int inputId, void* result, float experience)
+{
+	GammaSdkFurnaceRecipeOp op;
+	op.Remove = remove;
+	op.InputId = inputId;
+	op.Result = result;
+	op.Experience = experience;
+	m_pendingFurnaceOps.push_back(op);
+}
+
+void SdkState::ConsumePendingFurnaceOps(std::vector<GammaSdkFurnaceRecipeOp>& outOps)
+{
+	outOps.clear();
+	outOps.swap(m_pendingFurnaceOps);
+}
+
+bool SdkState::HasPendingFurnaceOps() const
+{
+	return !m_pendingFurnaceOps.empty();
+}
+
+void SdkState::RegisterFurnaceRecipeHandler(void (*handler)(void*))
+{
+	if (handler)
+	{
+		m_furnaceRecipeHandlers.push_back(handler);
+	}
+}
+
+size_t SdkState::GetAppliedFurnaceHandlerCount() const
+{
+	return m_appliedFurnaceHandlers;
+}
+
+void SdkState::SetAppliedFurnaceHandlerCount(size_t count)
+{
+	m_appliedFurnaceHandlers = count;
+}
+
 const std::vector<GammaSdkCreativeEntry>& SdkState::GetCreativeEntries() const
 {
 	return m_creativeEntries;
@@ -66,6 +105,11 @@ const std::vector<GammaSdkCreativeEntry>& SdkState::GetCreativeEntries() const
 const std::vector<void (*)(void*)>& SdkState::GetRecipeHandlers() const
 {
 	return m_recipeHandlers;
+}
+
+const std::vector<void (*)(void*)>& SdkState::GetFurnaceRecipeHandlers() const
+{
+	return m_furnaceRecipeHandlers;
 }
 
 bool SdkState::AreRecipesApplied() const

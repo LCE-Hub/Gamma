@@ -5,3 +5,4 @@
 #include "item/ItemGroups.h"
 #include "item/ItemGroupEvents.h"
 #include "recipe/RecipeEvents.h"
+#include "recipe/FurnaceRecipeEvents.h"

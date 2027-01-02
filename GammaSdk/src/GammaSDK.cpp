@@ -3,6 +3,7 @@
 #include "registry/RegistryHooks.h"
 #include "item/ItemGroupEventsHooks.h"
 #include "recipe/RecipeHooks.h"
+#include "recipe/FurnaceRecipeHooks.h"
 #include "i18n/I18n.h"
 #include "Item.h"
 #include "StringTable.h"
@@ -91,6 +92,11 @@ GAMMA_MOD_EXPORT void GammaModLoad(const GammaHost* host)
 		if (host->Hook("Recipes", "staticCtor", reinterpret_cast<void*>(&SdkHookedRecipesStaticCtor), &recipesOriginal))
 		{
 			SdkSetRecipesStaticCtorOriginal(recipesOriginal);
+		}
+		void* furnaceRecipesOriginal = nullptr;
+		if (host->Hook("FurnaceRecipes", "staticCtor", reinterpret_cast<void*>(&SdkHookedFurnaceRecipesStaticCtor), &furnaceRecipesOriginal))
+		{
+			SdkSetFurnaceRecipesStaticCtorOriginal(furnaceRecipesOriginal);
 		}
 		void* renderOriginal = nullptr;
 		if (host->Hook("GameRenderer", "render", reinterpret_cast<void*>(&SdkHookedGameRendererRender), &renderOriginal))
@@ -245,6 +251,41 @@ GAMMA_MOD_EXPORT void GammaSDK_AddCreativeEntry(int group, int itemId, int count
 GAMMA_MOD_EXPORT void GammaSDK_RegisterRecipeHandler(void (*handler)(void*))
 {
 	SdkRegisterRecipeHandler(handler);
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_RegisterFurnaceRecipeHandler(void (*handler)(void*))
+{
+	SdkRegisterFurnaceRecipeHandler(handler);
+}
+
+GAMMA_MOD_EXPORT void GammaSDK_AddFurnaceRecipe(int inputId, void* result, float experience)
+{
+	SdkAddFurnaceRecipe(inputId, result, experience);
+}
+
+GAMMA_MOD_EXPORT bool GammaSDK_RemoveFurnaceRecipe(int inputId)
+{
+	return SdkRemoveFurnaceRecipe(inputId);
+}
+
+GAMMA_MOD_EXPORT void* GammaSDK_GetFurnaceRecipeResult(int inputId)
+{
+	return SdkGetFurnaceRecipeResult(inputId);
+}
+
+GAMMA_MOD_EXPORT bool GammaSDK_IsFurnaceItem(int inputId)
+{
+	return SdkIsFurnaceItem(inputId);
+}
+
+GAMMA_MOD_EXPORT float GammaSDK_GetFurnaceRecipeValue(int resultId)
+{
+	return SdkGetFurnaceRecipeValue(resultId);
+}
+
+GAMMA_MOD_EXPORT int GammaSDK_GetItemInstanceId(void* itemInstance)
+{
+	return SdkGetItemInstanceId(itemInstance);
 }
 
 GAMMA_MOD_EXPORT int GammaSDK_GetEntityItemId(void* entityPtr)

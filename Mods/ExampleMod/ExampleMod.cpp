@@ -26,6 +26,12 @@ public:
 				.define(L'#', Tile::dirt_Id)
 				.save(manager);
 		});
+		GammaSdk::FurnaceRecipeEvents::modifyFurnaceRecipes().registerHandler([](void* furnaceRecipes)
+		{
+			GammaSdk::FurnaceRecipeManager manager(furnaceRecipes);
+			GammaSdk::SmeltingRecipeBuilder::smelting(Tile::cobblestone_Id, kStoneIsAssTileId, 0.5f)
+				.offerTo(manager);
+		});
 		ExampleState::Get().OnBlockRegistered();
 		GammaSdkLog("ExampleMod: loaded");
 	}

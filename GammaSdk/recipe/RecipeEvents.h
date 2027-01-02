@@ -1,5 +1,6 @@
 #pragma once
 #include "../core.h"
+#include <initializer_list>
 #include <vector>
 class ItemInstance;
 class ShapedRecipy;
@@ -25,6 +26,104 @@ namespace GammaSdk
 		}
 		fn(ptr, id, count, aux);
 		return reinterpret_cast<ItemInstance*>(ptr);
+	}
+
+	namespace detail
+	{
+		inline void* GetGammaSdkExport(const char* name)
+		{
+			Api& api = GetApi();
+			if (api.Host && api.Host->GetModExport)
+			{
+				return api.Host->GetModExport("GammaSDK", name);
+			}
+			if (api.GetModExport)
+			{
+				return api.GetModExport("GammaSDK", name);
+			}
+			return nullptr;
+		}
+
+		inline bool AddSmelting(int inputId, ItemInstance* result, float experience)
+		{
+			typedef void (*Fn)(int, void*, float);
+			static Fn fn = nullptr;
+			if (!fn)
+			{
+				fn = reinterpret_cast<Fn>(GetGammaSdkExport("GammaSDK_AddFurnaceRecipe"));
+			}
+			if (!fn || inputId <= 0 || !result)
+			{
+				return false;
+			}
+			fn(inputId, result, experience);
+			return true;
+		}
+
+		inline bool AddSmeltingIds(int inputId, int outputId, float experience, int outputCount, int outputAux)
+		{
+			if (inputId <= 0 || outputId <= 0)
+			{
+				return false;
+			}
+			ItemInstance* result = MakeItemInstance(outputId, outputCount, outputAux);
+			return AddSmelting(inputId, result, experience);
+		}
+
+		inline bool RemoveSmelting(int inputId)
+		{
+			typedef bool (*Fn)(int);
+			static Fn fn = nullptr;
+			if (!fn)
+			{
+				fn = reinterpret_cast<Fn>(GetGammaSdkExport("GammaSDK_RemoveFurnaceRecipe"));
+			}
+			return fn ? fn(inputId) : false;
+		}
+
+		inline ItemInstance* GetSmeltingResult(int inputId)
+		{
+			typedef void* (*Fn)(int);
+			static Fn fn = nullptr;
+			if (!fn)
+			{
+				fn = reinterpret_cast<Fn>(GetGammaSdkExport("GammaSDK_GetFurnaceRecipeResult"));
+			}
+			return fn ? reinterpret_cast<ItemInstance*>(fn(inputId)) : nullptr;
+		}
+
+		inline bool IsSmeltingItem(int inputId)
+		{
+			typedef bool (*Fn)(int);
+			static Fn fn = nullptr;
+			if (!fn)
+			{
+				fn = reinterpret_cast<Fn>(GetGammaSdkExport("GammaSDK_IsFurnaceItem"));
+			}
+			return fn ? fn(inputId) : false;
+		}
+
+		inline float GetSmeltingExperience(int resultId)
+		{
+			typedef float (*Fn)(int);
+			static Fn fn = nullptr;
+			if (!fn)
+			{
+				fn = reinterpret_cast<Fn>(GetGammaSdkExport("GammaSDK_GetFurnaceRecipeValue"));
+			}
+			return fn ? fn(resultId) : 0.0f;
+		}
+
+		inline int GetItemInstanceId(ItemInstance* item)
+		{
+			typedef int (*Fn)(void*);
+			static Fn fn = nullptr;
+			if (!fn)
+			{
+				fn = reinterpret_cast<Fn>(GetGammaSdkExport("GammaSDK_GetItemInstanceId"));
+			}
+			return (fn && item) ? fn(item) : 0;
+		}
 	}
 
 	class RecipeManager
@@ -67,6 +166,87 @@ namespace GammaSdk
 				return;
 			}
 			fn(m_recipes, result, args...);
+		}
+
+		bool addSmelting(int inputId, ItemInstance* result, float experience = 0.0f)
+		{
+			return detail::AddSmelting(inputId, result, experience);
+		}
+
+		bool addSmelting(int inputId, int outputId, float experience = 0.0f, int outputCount = 1, int outputAux = 0)
+		{
+			return detail::AddSmeltingIds(inputId, outputId, experience, outputCount, outputAux);
+		}
+
+		bool addSmelting(ItemInstance* input, ItemInstance* result, float experience = 0.0f)
+		{
+			return detail::AddSmelting(detail::GetItemInstanceId(input), result, experience);
+		}
+
+		bool offerSmelting(const std::vector<int>& inputs, ItemInstance* result, float experience = 0.0f)
+		{
+			bool ok = !inputs.empty();
+			for (size_t i = 0; i < inputs.size(); ++i)
+			{
+				if (!detail::AddSmelting(inputs[i], result, experience))
+				{
+					ok = false;
+				}
+			}
+			return ok;
+		}
+
+		bool offerSmelting(std::initializer_list<int> inputs, ItemInstance* result, float experience = 0.0f)
+		{
+			return offerSmelting(std::vector<int>(inputs), result, experience);
+		}
+
+		bool offerSmelting(const std::vector<int>& inputs, int outputId, float experience = 0.0f, int outputCount = 1, int outputAux = 0)
+		{
+			bool ok = !inputs.empty();
+			for (size_t i = 0; i < inputs.size(); ++i)
+			{
+				if (!detail::AddSmeltingIds(inputs[i], outputId, experience, outputCount, outputAux))
+				{
+					ok = false;
+				}
+			}
+			return ok;
+		}
+
+		bool offerSmelting(std::initializer_list<int> inputs, int outputId, float experience = 0.0f, int outputCount = 1, int outputAux = 0)
+		{
+			return offerSmelting(std::vector<int>(inputs), outputId, experience, outputCount, outputAux);
+		}
+
+		bool removeSmelting(int inputId)
+		{
+			return detail::RemoveSmelting(inputId);
+		}
+
+		bool isSmeltingItem(int inputId)
+		{
+			return detail::IsSmeltingItem(inputId);
+		}
+
+		bool hasSmelting(int inputId)
+		{
+			return detail::IsSmeltingItem(inputId);
+		}
+
+		ItemInstance* getSmeltingResult(int inputId)
+		{
+			return detail::GetSmeltingResult(inputId);
+		}
+
+		float getSmeltingExperience(int resultId)
+		{
+			return detail::GetSmeltingExperience(resultId);
+		}
+
+		float getRecipeValue(int resultId)
+		{
+			return detail::GetSmeltingExperience(resultId);
 		}
 
 		void* getRecipes() const
